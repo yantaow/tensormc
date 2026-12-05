@@ -1,0 +1,5 @@
+name=tensormc
+
+bibtex $name
+pdflatex -jobname=$name -shell-escape main.tex
+open $name.pdf

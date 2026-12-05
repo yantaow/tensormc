@@ -1,0 +1,51 @@
+# Reference energies for validating tensormc runs (moved out of CLAUDE.md).
+# Format: E=value #label. ED = exact diagonalization unless noted (QMC/PEPS/DMRG).
+# Per-project e_ref files also exist under examples/*/ and projects/*/.
+
+#---- projects/01_2503.20566v3_lgt ----
+E=-6.549025 #fig3_oddZ2 6x6 pure-Z2 g=0.4 (ED)
+E=28.62262 #fig3_oddZ2 6x6 pure-Z2 g=0.8 (ED)
+E=-0.470713505061 #fig4_bosonZ2 3x3 M2 per-site (ED)
+E=-10.841287299103314 #fig4_bosonZ2 4x4 M8 (ED)
+
+#---- projects/02_2506.20106v3_fpeps ----
+E=-90.611 #fig2 Dirac 10x10 half-filled (exact)
+E=-97.661 #fig2 Insulator 10x10 half-filled (exact)
+E=-76.748 #fig2 Fermi 10x10 half-filled (exact)
+E=-242.022 #fig2 Chern 12x12 filling 2/3 (exact, needs complex128)
+E=-6.8084144664 #fig4_hubbard 4x4 U8 half-filled
+
+#---- projects/03_2512.06768v5_tvmc ----
+E=-38.53687 #fig3_Z2Lgt 6x6 g=0.1 h=1 GS (ED)
+E=-34.64316 #fig3_Z2Lgt 6x6 g=0.1 h=1 kicked (ED)
+
+#---- projects/04_2608.02727v1_trihubbard ----
+E=-57.32634 #fig2a_gs half-filled GS
+E=-59.4096474 #fig4_edge_motion pinned GS (U13, pin 4.4/3.6, Mu/Md 9/8) (ED)
+E=-52.97572 #fig4_edge_motion pin-free T=0
+
+#---- projects/05_2507.02644v2_hubbard/figS33 ----
+E=-10.0767562540 #4x4 t-t' U8 t'=-0.2 7up7dn (ED)
+E=-2.9035216901 #2x2 t-t' U8 t'=-0.2 1up1dn (ED); C4 A-irrep min=this (C4 reaches GS)
+E=-1.3202349583 #2x2 t-t' U8 t'=-0.2 2up2dn (ED, in B irrep); C4 A-irrep min=-0.9879184149 (1st excited, C4 misses)
+
+#---- projects/06_2601.20608v1_ds ----
+E=-33.8884429187 #fig3 5x5 g=0.5 Jseed=0 GS, 2-fold degenerate (ED)
+
+#---- projects/07_2607.05178v1_longrange ----
+E=11.162388 #fig2 4x4 AFM E_max plateau (ED)
+E=-19.699 #fig2 4x4 AFM E_min (ED)
+
+#---- examples/spinhalf_chain (AFH chain, L=20) ----
+E=-8.6824733344 #OBC exact (Bethe, ED)
+E=-8.9043865299 #PBC exact (Bethe)
+
+#---- examples/heisenberg (2D AFH, J=1) ----
+E=-39.61856 #8x8 (QMC)
+E=-62.8667 #10x10 (QMC)
+E=-91.469232 #12x12 (QMC)
+E=-164.743168 #16x16 (QMC)
+
+#---- examples/heisenberg_ft (SU(2) fusion-tree AFH) ----
+E=-9.189207065193 #4x4 AFH (ED); D4 VMC tail ~-9.188
+E=-39.61856 #8x8 no ED, compare QMC

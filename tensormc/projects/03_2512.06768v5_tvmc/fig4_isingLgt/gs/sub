@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+: "${CUDA_VISIBLE_DEVICES:?Set CUDA_VISIBLE_DEVICES externally}"
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate "${CONDA_ENV:-jax0.11.0}"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../../.." && pwd)
+cd "$SCRIPT_DIR"
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export JAX_ENABLE_X64=True
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export CUDA_MALLOC_ASYNC_RELEASE_THRESHOLD=0
+mkdir -p ../wfs
+for L in 6 4; do
+  export JAX_COMPILATION_CACHE_DIR="$SCRIPT_DIR/jax_cache_${L}x${L}"
+  if [[ "$L" == 6 ]]; then qr=hh; else qr=chol; fi
+  python3 -u ../run.py --model lgtIsing --DTYPE float --qr_method "$qr" --N 2 --p_dim 2 --Lx "$L" --Ly "$L" --SR 8 --Q 0 --reg 1 --h 1 --g 0.1 --J 0.1 --D 3 --fL 3 --fR 3 --biter 6 --Nb 2048 --Ns 1 --burn 0 --pburn 40 --stps 2000 --dt 0.002 --RK 1 --seed 1 --save 20 --Bp 0 --T0 0 --restart uniformP > "run.out.${L}x${L}.gs" 2>&1
+  checkpoint="loglgtIsing_${L}x${L}_M-1_D3_J0.1_h1.0_g0.1_f3_iter6_dt0.002_SR8_reg1.0_Nb2048_Ns1_burn0_Q0_exact0_seed1_RK1_REun/states/k1980_T3.960.npz"
+  [[ -f "$checkpoint" ]]
+  cp "$checkpoint" "../wfs/lgtIsing_${L}x${L}_D3_J0.1_g0.1_gs.npz"
+done

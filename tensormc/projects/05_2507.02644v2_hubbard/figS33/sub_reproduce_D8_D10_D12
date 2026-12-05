@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+if command -v conda >/dev/null 2>&1; then
+    conda_base="$(conda info --base)"
+elif [ -x "${CONDA_EXE:-}" ]; then
+    conda_base="$("$CONDA_EXE" info --base)"
+elif [ -x "$HOME/miniconda3/bin/conda" ]; then
+    conda_base="$("$HOME/miniconda3/bin/conda" info --base)"
+elif [ -x "$HOME/miniconda/bin/conda" ]; then
+    conda_base="$("$HOME/miniconda/bin/conda" info --base)"
+else
+    printf '%s\n' "conda was not found" >&2
+    exit 1
+fi
+source "$conda_base/etc/profile.d/conda.sh"
+conda activate "${CONDA_ENV:-jax0.11.0}"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../.." && pwd)
+cd "$SCRIPT_DIR"
+GPUS=${GPUS:-${CUDA_VISIBLE_DEVICES:?Set GPUS or CUDA_VISIBLE_DEVICES externally}}
+IFS=, read -r -a GPU_IDS <<< "$GPUS"
+[[ ${#GPU_IDS[@]} -eq 3 ]]
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export CUDA_MALLOC_ASYNC_RELEASE_THRESHOLD=0
+launch() {
+    local D=$1
+    local GPU=$2
+    [[ -n "$GPU" && "$GPU" != *,* ]]
+    CUDA_VISIBLE_DEVICES="$GPU" JAX_COMPILATION_CACHE_DIR="$SCRIPT_DIR/jax_cache_D${D}_mix" python3 -u ./run.py --model Fermitt --tp -0.2 --Lx 4 --Ly 4 --Mu 7 --Md 7 --U 8 --pin_up 0 --pin_down 0 --col 1 --SR 8 --Q 0 --reg 1e-3 --D "$D" --fL 3 --fR 3 --biter 6 --Nb 4096 --Ns 1 --burn 0 --pburn 40 --stps 8000 --dt 0.05 --RK 1 --seed 0 --save 20 --restart uniformP > "run.out.D$D.mix" 2>&1 &
+    printf 'launched D=%s on GPU %s pid %s\n' "$D" "$GPU" "$!"
+}
+launch 8 "${GPU_IDS[0]}"
+launch 10 "${GPU_IDS[1]}"
+launch 12 "${GPU_IDS[2]}"
+wait

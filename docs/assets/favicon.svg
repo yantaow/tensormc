@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="44 54 424 424" role="img" aria-label="TensorMC: Monte Carlo die with a tensor-network face">
+<defs><linearGradient id="b2" x1="110" y1="230" x2="400" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7dd3fc"/><stop offset="0.55" stop-color="#fff7ed"/><stop offset="1" stop-color="#fbbf24"/></linearGradient></defs>
+<g stroke="#2a0f04" stroke-width="12" stroke-linejoin="round"><polygon points="76,168 256,272 256,468 76,364" fill="#6e280d"/><polygon points="256,272 436,168 436,364 256,468" fill="#501d09"/><polygon points="256,64 436,168 256,272 76,168" fill="#8a3515"/></g>
+<path d="M256.0 105.6L364.0 168.0M256.0 105.6L148.0 168.0M202.0 136.8L310.0 199.2M310.0 136.8L202.0 199.2M148.0 168.0L256.0 230.4M364.0 168.0L256.0 230.4" fill="none" stroke="url(#b2)" stroke-width="11" stroke-linecap="round"/>
+<ellipse cx="256.0" cy="105.6" rx="23" ry="14" fill="#fff7ed" stroke="#2a0f04" stroke-width="4.5"/>
+<ellipse cx="202.0" cy="136.8" rx="23" ry="14" fill="#fbbf24" stroke="#2a0f04" stroke-width="4.5"/>
+<ellipse cx="148.0" cy="168.0" rx="23" ry="14" fill="#fff7ed" stroke="#2a0f04" stroke-width="4.5"/>
+<ellipse cx="310.0" cy="136.8" rx="23" ry="14" fill="#7dd3fc" stroke="#2a0f04" stroke-width="4.5"/>
+<ellipse cx="256.0" cy="168.0" rx="23" ry="14" fill="#fff7ed" stroke="#2a0f04" stroke-width="4.5"/>
+<ellipse cx="202.0" cy="199.2" rx="23" ry="14" fill="#fbbf24" stroke="#2a0f04" stroke-width="4.5"/>
+<ellipse cx="364.0" cy="168.0" rx="23" ry="14" fill="#fff7ed" stroke="#2a0f04" stroke-width="4.5"/>
+<ellipse cx="310.0" cy="199.2" rx="23" ry="14" fill="#7dd3fc" stroke="#2a0f04" stroke-width="4.5"/>
+<ellipse cx="256.0" cy="230.4" rx="23" ry="14" fill="#fff7ed" stroke="#2a0f04" stroke-width="4.5"/>
+<g transform="matrix(180,104,0,196,76,168)"><ellipse cx="0.25" cy="0.25" rx="0.1" ry="0.09" fill="#fff7ed"/><ellipse cx="0.5" cy="0.5" rx="0.1" ry="0.09" fill="#fff7ed"/><ellipse cx="0.75" cy="0.75" rx="0.1" ry="0.09" fill="#fff7ed"/></g>
+<g transform="matrix(180,-104,0,196,256,272)"><ellipse cx="0.25" cy="0.25" rx="0.1" ry="0.09" fill="#fff7ed"/><ellipse cx="0.75" cy="0.25" rx="0.1" ry="0.09" fill="#fff7ed"/><ellipse cx="0.5" cy="0.5" rx="0.1" ry="0.09" fill="#fff7ed"/><ellipse cx="0.25" cy="0.75" rx="0.1" ry="0.09" fill="#fff7ed"/><ellipse cx="0.75" cy="0.75" rx="0.1" ry="0.09" fill="#fff7ed"/></g>
+</svg>

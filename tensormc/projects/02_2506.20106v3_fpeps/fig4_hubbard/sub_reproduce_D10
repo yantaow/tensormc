@@ -1,0 +1,24 @@
+#!/bin/bash
+if command -v conda >/dev/null 2>&1; then
+    conda_base="$(conda info --base)"
+elif [ -x "${CONDA_EXE:-}" ]; then
+    conda_base="$("$CONDA_EXE" info --base)"
+elif [ -x "$HOME/miniconda3/bin/conda" ]; then
+    conda_base="$("$HOME/miniconda3/bin/conda" info --base)"
+elif [ -x "$HOME/miniconda/bin/conda" ]; then
+    conda_base="$("$HOME/miniconda/bin/conda" info --base)"
+else
+    printf '%s\n' "conda was not found" >&2
+    exit 1
+fi
+source "$conda_base/etc/profile.d/conda.sh" && conda activate "${CONDA_ENV:-jax0.11.0}"
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+repo_root="$(cd "$script_dir/../../../.." && pwd)"
+export PYTHONPATH="$repo_root${PYTHONPATH:+:$PYTHONPATH}"
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?Set CUDA_VISIBLE_DEVICES externally}"
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export CUDA_MALLOC_ASYNC_RELEASE_THRESHOLD=0
+export JAX_COMPILATION_CACHE_DIR="$script_dir/jax_cache_D10"
+cd "$script_dir"
+python3 -u "$script_dir/run.py" --comp 1 --qr_method chol --model Fermi --Lx 4 --Ly 4 --Mu -1 --Md -1 --U 8 --exact 0 --col 1 --SR 8 --reg .001 --D 10 --f 4 --biter 6 --Nb 4096 --Ns 1 --burn 0 --pburn 40 --stps 8000 --dt .1 --RK 1 --seed 1 --verbose 1 --save 100 --restart uniformP > "run.out.D10" 2>&1

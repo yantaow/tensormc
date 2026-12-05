@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "physics-tensormc"
+version = "0.1.0"
+description = "TensorMC: tensor network variational Monte Carlo of lattice quantum systems in JAX"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Yantao Wu", email = "yantaow@iphy.ac.cn" }]
+requires-python = ">=3.12"
+dependencies = [
+    "jax>=0.10.0",
+    "numpy",
+    "scipy",
+    "parse",
+]
+keywords = ["tensor networks", "PEPS", "variational Monte Carlo", "JAX", "quantum many-body"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.optional-dependencies]
+cuda12 = ["jax[cuda12]>=0.10.0"]
+
+[project.urls]
+Homepage = "https://github.com/yantaow/tensormc"
+Documentation = "https://yantaow.github.io/tensormc/"
+Source = "https://github.com/yantaow/tensormc"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["tensormc*"]
+exclude = ["tensormc.projects*", "tensormc.examples*", "tensormc.script*"]
+namespaces = true

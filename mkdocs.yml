@@ -1,0 +1,103 @@
+site_name: TensorMC
+site_description: JAX tensor-network Monte Carlo for strongly-correlated lattice models
+site_url: https://yantaow.github.io/tensormc/
+docs_dir: docs
+repo_url: https://github.com/yantaow/tensormc
+repo_name: yantaow/tensormc
+
+theme:
+  name: material
+  favicon: assets/favicon.svg
+  logo: assets/tensormc-logo.svg
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.top
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+  - pymdownx.inlinehilite
+  - pymdownx.details
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - Notation: notation.md
+  - Projects:
+      - Overview: projects/index.md
+      - "Lattice Gauge Theory · arXiv:2503.20566v3":
+          - "fig2 — Pure ZN gauge": projects/01_fig2_ZN.md
+          - "fig3 — Odd Z2 gauge": projects/01_fig3_oddZ2.md
+          - "fig4 — Z2 + hardcore bosons": projects/01_fig4_bosonZ2.md
+      - "Fermionic PEPS · arXiv:2506.20106v3":
+          - "fig2 — Free fermion":
+              - Insulator: projects/02_fig2_free_insulator.md
+              - Dirac: projects/02_fig2_free_dirac.md
+              - Chern: projects/02_fig2_free_chern.md
+              - Fermi: projects/02_fig2_free_fermi.md
+          - "fig4 — Fermi–Hubbard": projects/02_fig4_hubbard.md
+      - "Time-dependent VMC · arXiv:2512.06768v5":
+          - "fig2 — Chern-insulator quench": projects/03_fig2_chern.md
+          - "fig3 — Z2 LGT dynamics": projects/03_fig3_Z2Lgt.md
+          - "fig4 — Ising LGT dynamics": projects/03_fig4_isingLgt.md
+          - "fig5 — bosonic FQHE": projects/03_fig5_fqhe.md
+          - "fig6 — Superfluid drag": projects/03_fig6_sf_drag.md
+          - "fig7 — Ising global quench": projects/03_fig7_ising_gq.md
+      - "Triangular Hubbard · arXiv:2608.02727v1":
+          - "fig2a — Ground state": projects/04_fig2a_gs.md
+          - "fig4 — Edge motion": projects/04_fig4_edge_motion.md
+      - "Square t–t′ Hubbard · arXiv:2507.02644v2":
+          - "figS33 — t–t′ Hubbard": projects/05_figS33.md
+      - "Column update · arXiv:2601.20608v1":
+          - "fig3 — Quantum spin glass": projects/06_qsg_gs.md
+      - "Long-range systems · arXiv:2607.05178v1":
+          - "fig2 — Rydberg dipolar-XZ": projects/07_fig2_dipolarXZ.md
+  - Examples:
+      - "Spin-½ Heisenberg chain": projects/vibe_spinhalf_chain.md
+      - "Spin-½ Heisenberg square": projects/vibe_heisenberg.md
+  - Reference:
+      - CLI Parameters: reference/cli.md
+  - Developer Guide:
+      - Code Structure: developer/code-structure.md
+      - Workflow: developer/workflow.md

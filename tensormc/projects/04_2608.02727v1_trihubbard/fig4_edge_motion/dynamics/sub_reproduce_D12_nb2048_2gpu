@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../../.." && pwd)
+cd "$SCRIPT_DIR"
+GPU=${GPU:-${CUDA_VISIBLE_DEVICES:?Set GPU or CUDA_VISIBLE_DEVICES externally}}
+CHECKPOINT=wfs/gs_D12.wf
+if [[ ! -f "$CHECKPOINT" ]]; then
+    printf 'error: required checkpoint not found: %s/%s\n' "$SCRIPT_DIR" "$CHECKPOINT" >&2
+    exit 1
+fi
+export CUDA_VISIBLE_DEVICES="$GPU"
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export JAX_ENABLE_X64=True
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
+export CUDA_MALLOC_ASYNC_RELEASE_THRESHOLD=0
+export JAX_COMPILATION_CACHE_DIR="$SCRIPT_DIR/jax_cache_dyn_D12_nb2048_2gpu"
+python3 -u ../../run.py --model TriChern --Lx 4 --Ly 4 --Mu -1 --Md -1 --x_ 0 --y_ 0 --U 13 --pin_up 0 --pin_down 0 --mccol 1 --SR 8 --Q 0 --reg 1e-8 --D 12 --fL 3 --fR 3 --biter 6 --Nb 2048 --Ns 11 --burn 1 --pburn 40 --stps 2000 --dt 0.01j --RK 4 --seed 1 --save 10 --restart "$CHECKPOINT" > run.out.D12.nb2048.2gpu 2>&1

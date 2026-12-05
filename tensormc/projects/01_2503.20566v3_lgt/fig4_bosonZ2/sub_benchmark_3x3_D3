@@ -1,0 +1,64 @@
+#!/bin/bash
+if command -v conda >/dev/null 2>&1; then
+    conda_base="$(conda info --base)"
+elif [ -x "${CONDA_EXE:-}" ]; then
+    conda_base="$("$CONDA_EXE" info --base)"
+elif [ -x "$HOME/miniconda3/bin/conda" ]; then
+    conda_base="$("$HOME/miniconda3/bin/conda" info --base)"
+elif [ -x "$HOME/miniconda/bin/conda" ]; then
+    conda_base="$("$HOME/miniconda/bin/conda" info --base)"
+else
+    printf '%s\n' "conda was not found" >&2
+    exit 1
+fi
+source "$conda_base/etc/profile.d/conda.sh" && conda activate "${CONDA_ENV:-jax0.11.0}"
+D=3
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?Set CUDA_VISIBLE_DEVICES externally}"
+export JAX_ENABLE_X64=True
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+repo_root="$(cd "$script_dir/../../../.." && pwd)"
+export PYTHONPATH="$repo_root${PYTHONPATH:+:$PYTHONPATH}"
+cd "$script_dir"
+
+model=lgtBoson
+L=3
+N=2
+M=2
+f=1
+h=1
+J=0.5
+g=0.33
+SR=8
+dt=0.05
+qr=hh
+seed=1
+export JAX_COMPILATION_CACHE_DIR=jax_cache_gs_"$L"x"$L"_D$D
+
+python3 -u "$script_dir/run.py" \
+ --model       $model \
+ --qr_method   $qr   \
+ --N           $N    \
+ --M           $M    \
+ --Lx          $L    \
+ --Ly          $L    \
+ --SR          $SR   \
+ --reg         1e-2  \
+ --h           $h    \
+ --g           $g    \
+ --J           $J    \
+ --D           $D    \
+ --fL          $f    \
+ --fR          $f    \
+ --Nb          1024  \
+ --Ns          1     \
+ --burn        0     \
+ --pburn       0     \
+ --stps        2000  \
+ --dt          $dt   \
+ --RK          1     \
+ --seed        $seed \
+ --save        0     \
+ --Bp          0     \
+ --T0          0     \
+ --exact       1     \
+ --restart     uniformP > "run.out.D$D" 2>&1

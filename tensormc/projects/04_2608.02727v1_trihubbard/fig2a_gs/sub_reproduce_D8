@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../.." && pwd)
+cd "$SCRIPT_DIR"
+GPU=${GPU:-${CUDA_VISIBLE_DEVICES:?Set GPU or CUDA_VISIBLE_DEVICES externally}}
+[[ "$GPU" != *,* ]]
+export CUDA_VISIBLE_DEVICES="$GPU"
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export JAX_ENABLE_X64=True
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
+python3 -u ../run.py --model TriChern --pin_up 0 --pin_down 0 --Lx 4 --Ly 4 --Mu 8 --Md 8 --x_ -1 --y_ -1 --U 13 --exact 0 --mccol 1 --Q 0 --fL 3 --fR 3 --biter 6 --Nb 4096 --Ns 1 --burn 0 --pburn 40 --stps 4000 --dt 0.05 --RK 1 --seed 0 --save 10 --restart uniformP --D 8 --SR 8 --reg 0.001 > run.out.D8 2>&1

@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+: "${CUDA_VISIBLE_DEVICES:?Set CUDA_VISIBLE_DEVICES externally}"
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate "${CONDA_ENV:-jax0.11.0}"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../../.." && pwd)
+cd "$SCRIPT_DIR"
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export JAX_ENABLE_X64=True
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export CUDA_MALLOC_ASYNC_RELEASE_THRESHOLD=0
+export JAX_COMPILATION_CACHE_DIR="$SCRIPT_DIR/jax_cache"
+checkpoint=../wfs/lgtZ2_6x6_D2_g0.1_gs.npz
+[[ -f "$checkpoint" ]] || { printf 'Missing checkpoint: %s\n' "$checkpoint" >&2; exit 1; }
+python3 -u ../run.py --model lgtZ2 --DTYPE complex --qr_method hh --N 2 --p_dim 1 --Lx 6 --Ly 6 --SR 3 --Q 1 --reg 1e-8 --h 1 --g 0.1 --J 0 --D 2 --fL 4 --fR 4 --biter 6 --Nb 4096 --Ns 11 --burn 1 --pburn 100 --stps 150 --dt 0.02j --RK 2 --seed 0 --save 5 --Bp 1 --T0 0 --restart "$checkpoint" > run.out.6x6.dynamics 2>&1

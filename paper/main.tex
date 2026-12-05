@@ -1,0 +1,612 @@
+% =========================================================================
+% Compile with: pdflatex -jobname=tensormc main.tex ; bibtex tensormc ;
+% pdflatex -jobname=tensormc main.tex ; pdflatex -jobname=tensormc main.tex ;
+% pdflatex -jobname=tensormc main.tex
+% =========================================================================
+
+\documentclass{template/SciPost}
+
+% Prevent all line breaks in inline equations.
+\binoppenalty=10000
+\relpenalty=10000
+
+\hypersetup{
+    colorlinks,
+    linkcolor={red!50!black},
+    citecolor={blue!50!black},
+    urlcolor={blue!80!black}
+}
+
+\usepackage[bitstream-charter]{mathdesign}
+\urlstyle{sf}
+
+% Keep multi-line footnotes from splitting across pages.
+\interfootnotelinepenalty=10000
+
+% Fix \cal and \mathcal characters look (so it's not the same as \mathscr)
+\DeclareSymbolFont{usualmathcal}{OMS}{cmsy}{m}{n}
+\DeclareSymbolFontAlphabet{\mathcal}{usualmathcal}
+
+% ---- extra packages used by this article --------------------------------
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{listings}
+
+\definecolor{codebg}{HTML}{F4EFEC}
+\definecolor{kw}{HTML}{8A3515}
+\definecolor{cmt}{HTML}{4C8B4C}
+\definecolor{str}{HTML}{2E7D6E}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  keywordstyle=\color{kw}\bfseries,
+  commentstyle=\color{cmt}\itshape,
+  stringstyle=\color{str},
+  showstringspaces=false,
+  breaklines=true,
+  frame=none,
+  language=Python,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  xleftmargin=2.2em,
+  framexleftmargin=1.6em,
+  aboveskip=1.1em,belowskip=1.1em,
+  columns=fullflexible,
+}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\bs}[1]{\boldsymbol{#1}}
+\newcommand{\avg}[1]{\left\langle #1 \right\rangle}
+
+% Absorb small justification overflows in prose with long \code{} tokens.
+\setlength{\emergencystretch}{3em}
+
+\fancypagestyle{SPstyle}{
+\fancyhf{}
+\lhead{\colorbox{scipostblue}{\bf \color{white} ~SciPost Physics Codebases }}
+\rhead{{\bf \color{scipostdeepblue} ~Submission }}
+\renewcommand{\headrulewidth}{1pt}
+\fancyfoot[C]{\textbf{\thepage}}
+}
+
+\begin{document}
+
+\pagestyle{SPstyle}
+
+% ---- Title --------------------------------------------------------------
+\begin{center}
+{\Large \textbf{\color{scipostdeepblue}{TensorMC: a Python library for tensor network calculations with Monte Carlo methods
+}}}\end{center}
+
+% ---- Authors ------------------------------------------------------------
+\begin{center}\textbf{
+Yantao Wu\textsuperscript{1$\star$}
+}\end{center}
+
+% ---- Affiliations -------------------------------------------------------
+\begin{center}
+{\bf 1} Institute of Physics, Chinese Academy of Sciences, Beijing 100190, China
+\\[\baselineskip]
+$\star$ \href{mailto:yantaow@iphy.ac.cn}{\small yantaow@iphy.ac.cn}
+\end{center}
+
+% ---- Abstract -----------------------------------------------------------
+\section*{\color{scipostdeepblue}{Abstract}}
+\textbf{\boldmath{TensorMC is a JAX-based \texttt{Python} library for the numerical simulation of ground states and time evolution of strongly correlated lattice models.
+It uses tensor network states, particularly projected entangled-pair states, as the wavefunction ansatz to perform variational Monte Carlo (VMC) calculations.
+The sampling is done using multiple Markov chains in parallel with batched tensors, designed to be run on GPUs.
+Bosonic, fermionic, and gauge-invariant ansätze share a common VMC driver.
+The library ships with a suite of paper-reproduction projects, each cross-checked against an independent exact benchmark, which provide the learning material and context for AI agents.
+}}
+
+\vspace{\baselineskip}
+
+\noindent\textcolor{white!90!black}{%
+\fbox{\parbox{0.975\linewidth}{%
+\textcolor{white!40!black}{\begin{tabular}{lr}%
+  \begin{minipage}{0.6\textwidth}%
+    {\small Copyright attribution to authors. \newline
+    This work is a submission to SciPost Physics Codebases. \newline
+    License information to appear upon publication. \newline
+    Publication information to appear upon publication.}
+  \end{minipage} & \begin{minipage}{0.4\textwidth}
+    {\small Received Date \newline Accepted Date \newline Published Date}%
+  \end{minipage}
+\end{tabular}}
+}}
+}
+
+\linenumbers
+
+% ---- Table of contents --------------------------------------------------
+\vspace{10pt}
+\noindent\rule{\textwidth}{1pt}
+\tableofcontents
+\noindent\rule{\textwidth}{1pt}
+\vspace{10pt}
+
+
+\section{Introduction}
+\label{sec:intro}
+
+The exponential growth of the many-body Hilbert space with system size is the central obstacle of computational quantum many-body physics.
+Two broad families of controlled, approximate methods have emerged to tame it.
+Tensor network methods---matrix product states (MPS) in one dimension and their higher-dimensional generalization, projected entangled-pair states (PEPS)---compress the state into a network of low-rank tensors and have become the state of the art for low-dimensional systems~\cite{schollwock2011,orus2014,banuls2023}, especially where the fermion sign problem inhibits quantum Monte Carlo.
+The tensor-network software ecosystem is broad, including libraries such as ITensor~\cite{itensor}, TeNPy~\cite{tenpy}, Block2~\cite{block2}, Quantum TEA~\cite{quantumtea}, TensorNetwork~\cite{tensornetwork}, Cytnx~\cite{cytnx}, TeNeS~\cite{tenes}, TensorKit~\cite{tensorkit}, QSpace~\cite{qspace}, YASTN~\cite{yastn}, peps-torch~\cite{pepstorch}, ad-peps~\cite{adpeps}, variPEPS~\cite{varipeps}, PEPSKit~\cite{pepskit}, and TenNetLib~\cite{tennetlib}, with varying support for symmetries, automatic differentiation, and accelerator execution.
+
+Variational Monte Carlo (VMC), on the other hand, works with an explicit but unnormalized ansatz $\psi_\theta(\bs{s})$ for the wave-function amplitudes, estimates expectation values by Markov-chain sampling of $|\psi_\theta(\bs{s})|^2$, and optimizes the parameters $\theta$ by stochastic gradient descent.
+VMC has been revitalized by neural quantum states (NQS)~\cite{carleo2017}, and just-in-time compilation, automatic differentiation, and GPU acceleration have supported modern VMC codebases for lattice systems, including NetKet~\cite{netket}, jVMC~\cite{jvmc}, and GPSKet~\cite{gpsket}.
+
+TensorMC\footnote{The TensorMC GitHub repository: \url{https://github.com/yantaow/tensormc}.\\ \hspace*{1.8em}Documentation website: \url{https://yantaow.github.io/tensormc/}.} sits deliberately at the intersection of these two lineages.
+It keeps the tensor network \emph{ansatz}---an MPS or a PEPS, so that entanglement is controlled by a bond dimension $D$ with a clear physical meaning---but treats it as a VMC wave function: amplitudes $\langle \bs{s} | \psi\rangle$ are obtained by sampling and contracting a single network layer, never by contracting the more expensive double layer.
+The trade-off familiar from all Monte Carlo methods---statistical error bars in exchange for tractable cost---applies, but the ansatz bias is still set by $D$ and can be reduced systematically.
+
+The design goals of TensorMC are: (i) to run natively on GPUs, with everything \texttt{jit}-compiled and sampling batched across many parallel Markov chains; (ii) to expose one driver that serves bosonic, fermionic, and gauge-theory ansätze; and (iii) to be verifiable and legible---every worked example is validated against an independent exact-diagonalization (ED) or free-fermion benchmark, and the projects are documented in tandem with the arXiv papers they reproduce.
+The last point reflects a further, explicit goal: the library is written to be used and developed with large language model agents, and these worked projects with detailed paper documents serve as the \textit{learning material} and provide the context for coding agents.
+
+This article accompanies the current release of TensorMC.
+Section~\ref{sec:vmc} sets out the sampled-TNS VMC algorithm as it is actually implemented: amplitude evaluation, local energies, logarithmic derivatives, stochastic reconfiguration and its minimal-space variant, time evolution, and the gauge-redundancy preconditioner.
+Section~\ref{sec:overview} gives an overview of the package structure and the JAX/GPU design.
+Section~\ref{sec:networks} describes the four network backends---MPS, bosonic PEPS, fermionic PEPS, and gauge-invariant PEPS---and their common interface.
+Section~\ref{sec:benchmarks} summarizes the validated projects.
+Section~\ref{sec:examples} walks through concrete examples in code, and Section~\ref{sec:conclusion} concludes with an outlook.
+
+\section{Variational Monte Carlo with tensor network states}
+\label{sec:vmc}
+
+We consider a lattice of $N$ sites with local computational basis configurations $\bs{s}=(s_1,\dots,s_N)$, where each $s_i$ labels a spin or occupation state.
+A variational state $|\Psi\rangle$, with parameters $\theta$, assigns an unnormalized amplitude $\langle\bs{s}|\Psi\rangle$ to every configuration,
+%
+\begin{equation}
+  |\Psi\rangle = \sum_{\bs{s}} \langle\bs{s}|\Psi\rangle\,|\bs{s}\rangle .
+  \label{eq:ansatz}
+\end{equation}
+%
+The amplitude is the contraction of a tensor network: for a chain $\langle\bs{s}|\Psi\rangle$ is a product of MPS matrices, and for a two-dimensional lattice it is a single-layer PEPS contraction with the physical legs fixed by $\bs{s}$.
+A VMC calculation rests on four primitives, described below: (i) the amplitude $\langle\bs{s}|\Psi\rangle$; (ii) the local estimator of an observable; (iii) the logarithmic derivative of the amplitude $O_\alpha(\bs{s})=\partial\ln\langle\bs{s}|\Psi\rangle/\partial\theta_\alpha$; and (iv) a Monte Carlo update that samples $\bs{s}$ from the Born distribution.
+
+\subsection{Amplitudes from boundary-MPS contraction}
+\label{sec:bmps}
+
+The amplitude $\langle\bs{s}|\Psi\rangle$ is evaluated by boundary-MPS (bMPS) contraction.
+Slicing the physical legs of the PEPS by the sampled configuration turns each lattice column into a matrix product operator; contracting the lattice column by column carries a boundary MPS whose bond dimension is compressed back to a working value $D'>D$ after each column.
+The left and right environments are the lists of these partial contractions: $\mathrm{LE}_x$ follows from $\mathrm{LE}_{x-1}$ by absorbing column $x$, for $x=0,\dots,L_x-1$; symmetrically the $\mathrm{RE}_x$ are built from the right, $x=L_x-1,\dots,0$.
+For any column the amplitude is the contraction of $\mathrm{LE}_x$ with $\mathrm{RE}_{x+1}$.
+Each compression uses a few variational MPO--MPS sweeps and a QR/Cholesky factorization costing $O(D'^3 D^2 + D'^2 D^4)$.
+In one dimension the same construction reduces to the sequential contraction of the MPS matrices from one end of the chain to the other.
+
+\subsection{Expectation values by statistical average}
+\label{sec:sampling}
+
+For any operator $K$ the quantum expectation value is rewritten as a statistical average over the Born distribution $p(\bs{s})=|\langle\bs{s}|\Psi\rangle|^2/\langle\Psi|\Psi\rangle$,
+%
+\begin{equation}
+  \frac{\langle\Psi|K|\Psi\rangle}{\langle\Psi|\Psi\rangle} = \sum_{\bs{s}} p(\bs{s})\,K_{\mathrm{loc}}(\bs{s}) \equiv \big[\,K_{\mathrm{loc}}\,\big], \qquad K_{\mathrm{loc}}(\bs{s}) = \frac{\langle\bs{s}|K|\Psi\rangle}{\langle\bs{s}|\Psi\rangle} = \sum_{\bs{s}'}\langle\bs{s}|K|\bs{s}'\rangle\,\frac{\langle\bs{s}'|\Psi\rangle}{\langle\bs{s}|\Psi\rangle},
+  \label{eq:local}
+\end{equation}
+%
+where $[\,\cdot\,]$ denotes the statistical average over $p(\bs{s})$ and $K_{\mathrm{loc}}(\bs{s})$ is the local estimator.
+The estimator is cheap because physical Hamiltonians are sparse in the computational basis, so the sum over $\bs{s}'$ has only a few connected terms.
+Samples $\{\bs{s}^{(1)},\dots,\bs{s}^{(N_b)}\}\sim p$ are drawn by Markov-chain Monte Carlo (Section~\ref{sec:sampling-peps}) and the expectation value is the empirical mean.
+
+\subsection{Sampling a PEPS}
+\label{sec:sampling-peps}
+
+Two Markov-chain schemes are used to draw $\bs{s}\sim p(\bs{s})$: local \emph{sequential sampling}, and the \emph{column update}, which is rejection-free within a column.
+
+\subsubsection{Sequential sampling}
+\label{sec:seq}
+
+A local move acts on a nearest-neighbor bond: from the current $\bs{s}$ it proposes a configuration $\bs{s}'$ that differs only on the two sites of the bond---for example by exchanging their states---and accepts it with the Metropolis probability
+%
+\begin{equation}
+  \min\!\left\{1,\ \frac{|\langle\bs{s}'|\Psi\rangle|^2}{|\langle\bs{s}|\Psi\rangle|^2}\right\}.
+  \label{eq:metropolis}
+\end{equation}
+%
+One Monte Carlo sweep applies such a move to every vertical and horizontal nearest-neighbor bond in turn, visiting the bonds \emph{sequentially}---starting at site $(0,0)$, moving up the first column to $(0,L_y-1)$, then to the next column at $(1,0)$, and so on to the top-right corner.
+This ordering lets the boundary-MPS environments be cached and reused as the sweep proceeds (Section~\ref{sec:cache}), giving a sweep cost of $O(L_x L_y D'^2 D^4)$.
+Sequential sampling of tensor networks was first proposed in Ref. \cite{liu2021seq}.
+
+It is not obvious that sequential sampling satisfies detailed balance, and in fact, is left unproved in Ref. \cite{liu2021seq}. 
+We proved its detailed balance in Ref.~\cite{wudai2026}.
+
+\subsubsection{Column update}
+\label{sec:column}
+
+As developed in Ref.~\cite{rowupdate}, the column update replaces the local Metropolis moves within a column by \emph{direct}, rejection-free sampling: the sites of a column are drawn autoregressively from approximate conditional amplitudes obtained by a single-layer contraction, so an entire column is resampled as one collective, non-local proposal, while moves between columns remain Metropolis.
+Because the proposals are non-local, the scheme shortens the autocorrelation time and mitigates critical slowing down near phase transitions and in glassy landscapes.
+
+\subsection{Natural gradients, the quantum geometric tensor, and time evolution}
+\label{sec:sr}
+
+Ground state search and time evolution both reduce to the same linear geometry on the variational manifold.
+Steepest descent, $\theta_\alpha' = \theta_\alpha - \delta t\,\partial\langle H\rangle/\partial\theta_\alpha^{*}$, is replaced by a step along the natural-gradient direction; the energy gradient is
+%
+\begin{equation}
+  g_\alpha = \frac{\partial\langle H\rangle}{\partial\theta_\alpha^{*}} = \big[\,O_\alpha^{*}\,H_{\mathrm{loc}}\,\big] - \big[\,O_\alpha^{*}\,\big]\big[\,H_{\mathrm{loc}}\,\big],
+  \label{eq:grad}
+\end{equation}
+%
+with $H_{\mathrm{loc}}$ the local energy of Eq.~\eqref{eq:local} and $O_\alpha$ the logarithmic derivative of the amplitude
+%
+\begin{equation}
+  O_\alpha(\bs{s}) = \frac{\partial\log\langle\bs{s}|\Psi\rangle}{\partial\theta_\alpha}.
+  \label{eq:logderiv}
+\end{equation}
+%
+Because the amplitude is multilinear in the tensor entries, the parameters are the tensor elements themselves: at site $\bs{x}$ the PEPS tensor is $A[\bs{x}]^{p}_{lrdu}$, with physical index $p$ and virtual legs $l,r,d,u$.
+Locality fixes the physical leg of site $\bs{x}$ to the sampled value $s(\bs{x})$, so $O[\bs{x}]^{p}_{lrdu}(\bs{s})=0$ for $p\neq s(\bs{x})$ and only the physical slice compatible with $\bs{s}$ survives---the \emph{small-o} object~\cite{pepstvmc}
+%
+\begin{equation}
+  o[\bs{x}]_{lrdu}(\bs{s}) \equiv O[\bs{x}]^{\,p=s(\bs{x})}_{lrdu}(\bs{s}) = \frac{\partial\log\langle\bs{s}|\Psi\rangle}{\partial A[\bs{x}]^{\,p=s(\bs{x})}_{lrdu}}.
+  \label{eq:smallo}
+\end{equation}
+%
+Both $O_\alpha$ and its small-o slice are evaluated as environment holes (Section~\ref{sec:cache}).
+
+The natural-gradient update $\theta' = \theta - \delta t\,X$ moves along the direction $X$ that solves
+%
+\begin{equation}
+  \sum_\beta S_{\alpha\beta}\,X_\beta = g_\alpha,
+  \label{eq:sr}
+\end{equation}
+%
+where $\delta t$ is the step size and $S$ is the quantum geometric tensor (QGT)~\cite{provost1980,sorella2000}, estimated from the same samples as
+%
+\begin{equation}
+  S_{\alpha\beta} = \big[\,O_\alpha^{*}\,O_\beta\,\big] - \big[\,O_\alpha^{*}\,\big]\big[\,O_\beta\,\big].
+  \label{eq:metric}
+\end{equation}
+%
+This is stochastic reconfiguration (SR)~\cite{sorella2000}.
+The QGT is generically ill-conditioned, so a small diagonal shift is added, $(S+\varepsilon\,\mathbb{1})X=g$, with regulator $\varepsilon$.
+Equation~\eqref{eq:sr} can be solved in two equivalent ways.
+When samples outnumber parameters one forms the $N_p\times N_p$ tensor $S$ directly (full-SR).
+When they do not, $N_s N_b < N_p$---with $N_s$ sequential sweeps of a batch size of $N_b$ samples each---the update lies in the span of the sampled log-derivatives, and it is cheaper to solve in the $(N_s N_b)^2$ sample space through the Gram matrix $O O^\dagger$ (minSR)~\cite{chen2024minsr}, where storing only the small-o object of Eq.~\eqref{eq:smallo} keeps the memory low.
+The two solves are mathematically equivalent, but minSR is cheaper at large bond dimension.
+
+The same geometry governs dynamics.
+Under the time-dependent variational principle (TDVP)~\cite{haegeman2016,carleo2012}, Eq.~\eqref{eq:sr} is solved at each step with $g_\alpha\to g_\alpha(t)$ built from the (possibly time-dependent) Hamiltonian, and the parameters are advanced by an explicit Runge--Kutta integrator.
+Imaginary-time evolution cools the state toward the ground state---so ground-state SR is just its first-order special case---while real-time evolution produces the quantum dynamics~\cite{pepstvmc}.
+
+\subsubsection{Gauge redundancy}
+\label{sec:gauge}
+
+The PEPS parametrization is redundant: a gauge transformation on any virtual bond, together with the global normalization mode, changes $\theta$ without changing $|\Psi\rangle$.
+These directions form an exact null space of the QGT, so $S$ is singular and a diagonal shift only masks the problem---stiff real-time quenches then blow up.
+They can instead be removed analytically~\cite{pepstvmc}: one builds an isometry $Q$ of shape $(N_p,\,N_p-N_g)$ whose columns span the gauge-free subspace (the row space of $O$), and solves the reduced system there,
+%
+\begin{equation}
+  \big(Q^\dagger S\,Q\big)\,y = Q^\dagger g, \qquad X = Q\,y ,
+  \label{eq:precond}
+\end{equation}
+%
+which yields the \emph{same} physical update but a machine-precision residual even at vanishing regularization.
+This is not a mere convenience: real-time quenches that diverge without it run stably to long times once the gauge directions are projected out; see project \code{03\_..\_tvmc} in Table~\ref{tab:projects}.
+
+\subsection{Single-layer environments and locality}
+\label{sec:cache}
+
+One manifestation of the locality of tensor network states is that every quantity above---the local estimator $K_{\mathrm{loc}}$, the amplitude ratio $\langle\bs{s}'|\Psi\rangle/\langle\bs{s}|\Psi\rangle$ produced by a single flip, and the small-o object---reduces to a single-layer contraction with common left and right single-layer environments ($\mathrm{LE}$ and $\mathrm{RE}$, Section~\ref{sec:bmps}) dressed by a local impurity tensor or hole.
+The diagonal part of the local energy is read directly off $\bs{s}$; an off-diagonal term flips a few neighboring sites, and the resulting ratio $\langle\bs{s}'|\Psi\rangle/\langle\bs{s}|\Psi\rangle$ follows from inserting the flipped tensors between the same $\mathrm{LE}$ and $\mathrm{RE}$ already computed for $\bs{s}$.
+The small-o object is the same contraction with the site tensor removed---the \emph{hole}---divided by the amplitude, $o[\bs{x}]_{lrdu}(\bs{s})=(\text{hole})/\langle\bs{s}|\Psi\rangle$ [Eq.~\eqref{eq:smallo}].
+
+Because the environments are shared, they can be cached.
+As a sweep advances column by column, the left environments up to the current column and the right environments beyond it are built once and updated incrementally, so each estimator, ratio, and hole reuses environments already in hand and touches only a bounded part of the network.
+At fixed PEPS bond dimension $D$, boundary-MPS bond dimension $D'$, and local coordination, evaluating the local energy and all small-o objects for a configuration therefore costs $O(N)$ across the $N$ sites.
+This is to be compared with a generic ansatz such as NQS, where environments cannot be shared: each of the $O(N)$ terms in the local energy needs an independent forward pass through the network, so the local energy alone scales as $O(N^2)$, and, for determinantal backflow fermionic NQS, as $O(N^4)$.
+
+
+\section{Package overview}
+\label{sec:overview}
+
+TensorMC is organized into a small core of algorithmic drivers and a set of interchangeable ansatz backends:
+%
+\begin{center}
+{\small \setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l p{0.56\textwidth}@{}}
+\toprule
+\textbf{Module} & \textbf{Contents}\\
+\midrule
+\code{src/vmc.py}        & VMC / tVMC drivers\\
+\code{src/sr.py}         & stochastic-reconfiguration solvers (full-SR and minSR)\\
+\code{src/models.py}     & Hamiltonian couplings and hopping tables \\
+\code{src/propagator.py} & time-evolution steppers\\
+\code{src/linalg.py} & linear-algebra helpers\\
+\midrule
+\code{networks/mps}   & matrix product states\\
+\code{networks/peps}  & dense (bosonic) PEPS\\
+\code{networks/fpeps} & fermionic PEPS\\
+\code{networks/gpeps} & gauge-invariant PEPS ($\Z_N$)\\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\paragraph{Ansätze under one API.}
+For any system, each TNS-VMC calculation requires four main functions:
+%
+\begin{enumerate}
+\item \code{\_SL\_env} for computing the single-layer environments,
+\item \code{\_loc\_E} for the local energy,
+\item \code{\_mcmc} for the Monte Carlo sweeps, and
+\item \code{\_SL\_o} for the single-layer log-derivative.
+\end{enumerate}
+Each network ships a \code{batch} module that supplies \code{SL\_env}, \code{MC\_sweep\_*}, and \code{SL\_O}/\allowbreak\code{SL\_o}, which are wrapped to build \code{\_SL\_env}, \code{\_mcmc}, and \code{\_SL\_o}.
+The local energy is assembled by the module's coupling kernels---\code{coupling\_*}---which serve as the per-model building blocks of \code{\_loc\_E} (see each network for details).
+%  The \emph{bosonic} PEPS tensor has legs $(p,l,r,d,u)$.
+%  The \emph{fermionic} PEPS carries a $\Z_2$ charge tag $(q,T)$ per site: a block-sparse mask enforces fermion parity and swap gates supply the anticommuting signs, so the sign problem never appears.
+%  The \emph{gauge} PEPS stores each site as $(\text{charge shape}, A)$ with a $\Z_N$ link charge; the dense bond $D$ is the per-charge block dimension, and the full gauge bond is $N D$.
+
+\paragraph{Stochastic reconfiguration.}
+The central object of SR is the $N_s N_b \times N_p$ matrix $O$, with entries $O_{s\alpha}=O_\alpha(\bs{s})$, where the row index $s$ runs over all $N_s N_b$ samples and the column index $\alpha$ over the $N_p$ variational parameters.
+The natural-gradient solve is selected by the \code{--SR} flag and dispatched in \code{src/sr.py}.
+Full-SR (\code{SR}$\in\{1,2,3\}$) forms the $N_p\times N_p$ metric explicitly and must move between the tensor network arrays and a flat parameter vector; the \code{batch} module supplies \code{to\_vec} and \code{to\_array} for this toggle.
+minSR (\code{SR}$\in\{7,8\}$) never materializes that vector: it stays in the sample space through the matrix-free applications \code{apply\_O} and \code{apply\_Od} (also in the \code{batch} module), which apply $O$ and $O^\dagger$ on the fly.
+The regularized system is solved by conjugate gradient (\code{SR=1}), singular-value decomposition (\code{SR=2},\allowbreak\code{SR=7}), or Cholesky decomposition (\code{SR=3},\allowbreak\code{SR=8}): CG is matrix-free and light on memory, SVD is the most robust to ill-conditioning since it truncates small singular values, and Cholesky decomposition is the fastest once the shifted metric is positive definite.
+A diagonal shift \code{reg}$=\varepsilon$ (typically around $10^{-2}$ for ground states and $10^{-8}$ for time-evolution) tames the near-singular metric, and \code{--Q 1} additionally projects out the exact gauge null space before the solve on the full-SR path (Section~\ref{sec:gauge}).
+
+\paragraph{Propagator and update.}
+After obtaining the natural gradients from stochastic reconfiguration, the updates are applied by \code{descend} in \code{src/vmc.py}, which advances the tensors as $\theta \leftarrow \theta - \delta t\,X$ directly on the tensor network arrays.
+For a ground-state search, \code{--RK 1} takes a single such step per iteration with a real step \code{--dt} (which can be taken somewhat large, as the exact trajectory does not matter), so the state relaxes along imaginary time toward the lowest energy.
+For real-time dynamics, \code{tvmc\_RK} composes these steps into an order-\code{--RK} Runge--Kutta integrator (\code{--RK 4} for RK4) that advances the TDVP flow, re-solving $X$ at each stage with the (possibly time-dependent) Hamiltonian; the Runge--Kutta coefficients for each order are supplied by \code{src/propagator.py}.
+
+\paragraph{JAX and the GPU.}
+The performance-critical batched operations are \code{jax.jit}-compiled and run on the GPU, while host-side code handles orchestration and output.
+The batch (sample) axis is always the leading axis, so amplitude ratios, local energies, and holes are evaluated as vectorized compiled operations over $N_b$ configurations---batching designed to make effective use of the GPU's arithmetic units in the same way as in NQS codes~\cite{jvmc,netket}.
+Multi-GPU execution uses \code{jax.experimental.shard\_map}: the sample axis is sharded across devices.
+
+
+\section{Networks}
+\label{sec:networks}
+
+The drivers of Section~\ref{sec:overview} are agnostic to the ansatz: each network lives under \code{networks/} and exposes the same \code{batch}-module interface (\code{SL\_env}, \code{MC\_sweep\_*}, \code{SL\_O}/\allowbreak\code{SL\_o}, \code{apply\_O}/\allowbreak\code{apply\_Od}, \code{to\_vec}/\allowbreak\code{to\_array}, and the \code{coupling\_*} kernels).
+The four backends structurally differ only in how a site tensor is stored and how its physical leg is sliced by a sample; we describe each in turn, starting from its data structure.
+
+\subsection{MPS}
+\label{sec:net-mps}
+The matrix product state stores one rank-3 tensor per site in a one-dimensional Python list, $A[x]$ with legs $(p,l,r)$ for the physical, left, and right indices.
+Slicing the physical leg by a batch of samples produces the leading sample axis $(N_b,l,r)$ used throughout the pipeline.
+MPS is the backend for one-dimensional systems: an amplitude $\langle\bs{s}|\Psi\rangle$ is obtained by directly contracting the sample-sliced chain in a single left-to-right sweep, with no boundary-MPS approximation involved.
+
+\subsubsection{Environments}
+The environments \code{LE} and \code{RE} are the partial contractions of this chain, held as one-dimensional lists of batched boundary vectors.
+\code{SL\_env} builds them by sweeping: $\code{LE}[x]$ contracts the sample-sliced sites $0,\dots,x$ and leaves the right virtual bond dangling, giving shape $(N_b,r_x)$, and is grown left-to-right, while $\code{RE}[x]$ is the complementary contraction of sites $x,\dots,L_x-1$ with the left bond open, grown right-to-left.
+Each step is renormalized in place, and the amplitude is recovered as the product of the per-site norms times the final phase.
+
+\subsubsection{Logarithmic derivative}
+The logarithmic-derivative hole is assembled site by site by \code{SL\_o}.
+At site $x$ it takes the neighboring environments $\code{LE}[x-1]$ and $\code{RE}[x+1]$ and forms their outer product---the chain with the site-$x$ tensor removed---divided by the local amplitude $\code{LE}[x-1]\,A[x]\,\code{RE}[x+1]$.
+The result is returned as a one-dimensional list whose entry $o[x]$ is the flattened hole of shape $(N_b,l\,r)$; the full log-derivative $O_\alpha$ follows by reinserting the physical leg and zero-padding (Section~\ref{sec:cache}).
+
+\subsubsection{Local energy}
+The local energy is assembled by the \code{coupling\_*} kernels.
+For the off-diagonal (hopping) term, \code{coupling\_hopping} loops over the nearest-neighbor links: on link $(x,x+1)$ it contracts $\code{LE}[x-1]$, the two sample-sliced site tensors, and $\code{RE}[x+2]$ into the local amplitude, evaluates the flipped-configuration amplitude, and scales by the coupling.
+It returns the per-sample sum over all links as a length-$N_b$ vector---the hopping contribution to $H_{\mathrm{loc}}(\bs{s})$.
+
+\subsubsection{Monte Carlo update}
+Samples are drawn by a left-to-right sweep that consumes the precomputed right environments \code{RE}, proposes a local move at each step, accepts or rejects it by the Born ratio $|\langle\bs{s}'|\Psi\rangle|^2/|\langle\bs{s}|\Psi\rangle|^2$ evaluated with the surrounding left and right environments held fixed, and grows the left environments \code{LE} as it advances.
+Two proposals are available: \code{MC\_sweep\_twosite} updates a nearest-neighbor pair with an $M_z$-conserving move (used, e.g., in a fixed-magnetization sector), whereas \code{MC\_sweep\_onesite} flips a single site $s\to(s+1)\bmod 2$ (assuming $d=2$) and therefore does not conserve $M_z$.
+Either returns the new samples together with an \code{env} dictionary holding \code{LE} and the acceptance ratio.
+
+\subsection{PEPS}
+\label{sec:net-peps}
+The dense (bosonic) PEPS stores one rank-5 tensor per site in a two-dimensional Python list, $A[x][y]$ with legs $(p,l,r,d,u)$ that add the down and up virtual bonds.
+Slicing the physical leg by a sample gives the single-layer tensor $(N_b,l,r,d,u)$, and the amplitude of a configuration is the approximate boundary-MPS contraction of the resulting single-layer network (Section~\ref{sec:bmps}).
+This is the reference backend, used whenever the local Hilbert space is an ordinary vector space, such as spins or hardcore bosons; sampling follows Section~\ref{sec:sampling-peps}.
+
+\subsubsection{Environments}
+The environments \code{LE} and \code{RE} are column boundary-MPS states, held as a list indexed by column with each entry itself a boundary MPS running up the column.
+\code{SL\_env} builds them by sweeping across columns and compressing, and takes a \code{side} argument with four values, one per contraction direction.
+With \code{side='L'}, $\code{LE}[x]$ is the boundary MPS that approximates the contraction of the sample-sliced columns $0,\dots,x$ at bond dimension $D'=fD$, grown left-to-right; with \code{side='R'}, $\code{RE}[x]$ is the complementary boundary MPS for columns $x,\dots,L_x-1$, grown right-to-left.
+\code{side='T'} and \code{side='B'} rotate the lattice by a quarter turn and reuse the same left/right machinery to build the top and bottom environments, which two-site terms need to contract within a column.
+Unlike the exact one-dimensional sweep of Section~\ref{sec:net-mps}, each bMPS is approximately obtained via MPO-MPS variational compression and records a per-column convergence difference \code{eps}, and the running norms again reconstruct the amplitude.
+
+\subsubsection{Logarithmic derivative}
+The logarithmic-derivative hole is assembled column by column by \code{SL\_o}.
+For column $x$ it takes the neighboring environments $\code{LE}[x-1]$ and $\code{RE}[x+1]$ together with the sample-sliced column and contracts everything except one site at a time, giving the hole at each site $(x,y)$.
+The result is a two-dimensional list whose entry $o[x][y]$ is the flattened hole of shape $(N_b,l\,r\,d\,u)$; the full log-derivative $O_\alpha$ follows by reinserting the physical leg and zero-padding (Section~\ref{sec:cache}).
+
+\subsubsection{Local energy}
+For the off-diagonal (hopping) term, \code{coupling\_hopping} loops over neighboring column pairs: it brackets the two sample-sliced columns $x$ and $x+1$ between $\code{LE}[x-1]$ and $\code{RE}[x+2]$ and builds the bottom and top single-layer environments $\code{BE}$/$\code{TE}$ of the pair, so that every vertical position is updated by a local contraction rather than a full recontraction.
+For each requested link it evaluates the hopped-configuration amplitude, divides by the local amplitude, and scales by the coupling.
+It returns the per-sample sum over all links as a length-$N_b$ vector---the hopping contribution to $H_{\mathrm{loc}}(\bs{s})$.
+
+\subsubsection{Monte Carlo update}
+Samples are drawn by a left-to-right sweep across columns: each visited column is updated and then recompressed into a fresh boundary MPS at bond dimension $D'=fD$, consuming the precomputed \code{RE} and growing \code{LE}.
+\code{MC\_sweep\_onecol} proposes particle-number-conserving hops within a single column, while \code{MC\_sweep\_twocol} brackets two adjacent columns so that inter-column (e.g.\ horizontal) hops across the requested \code{links} can also be proposed.
+For models without a conserved magnetization, the analogous single-site-flip sampler---which proposes $s\to(s+1)\bmod 2$ and does not conserve $M_z$---is implemented in \code{MC\_sweep\_onecol} in \code{batch\_ising.py}.
+Each sampler returns the new samples and an \code{env} dictionary holding \code{LE}, the per-column truncation errors, and the acceptance ratio.
+
+\subsection{Fermionic PEPS}
+\label{sec:net-fpeps}
+The fermionic PEPS (fPEPS) works in the swap-gates formulation of Ref.~\cite{wudai2026}: the many-fermion Hilbert space is given a tensor-product structure by ordering the modes along a Jordan--Wigner (JW) string.
+
+\subsubsection{Data structure}
+Each site is stored as a tuple $(q,T)$ of a $\Z_2$ parity charge $q$ and a block-sparse data tensor $T$ with legs $(p,l,r,d,u)$.
+Before slicing, $q$ is a single number $0/1$ carried by each site tensor; after the physical leg is fixed by a sample the charge shifts $q\to(q+s_i)\bmod 2$, which depends on the configuration, so the sliced charge is batched over the $N_b$ samples.
+Every virtual leg carries its own parity charge $P_k\in\{0,1\}$, and the tensor is $\Z_2$-symmetric: $A^{s}_{lrdu}=0$ unless $P_l+P_r+P_d+P_u = (q+s)\bmod 2$, so only the parity-allowed blocks are non-zero.
+$T$ is kept in a compact ``thin'' form that stores exactly those blocks---the charge of one virtual leg is suppressed by the parity constraint---which halves the element count relative to the dense tensor.
+The variational parameters are these per-site blocks, and the \code{Z2} module converts between them and the flat vector via \code{to\_vec}/\allowbreak\code{to\_array}.
+Both spinless (physical dimension $2$) and spinful (dimension $4$, with $P_s=s\bmod 2$) local spaces are supported; a definite particle number or magnetization is imposed by sampling within a fixed sector.
+
+\subsubsection{Swap gates and the fermion sign}
+The physical leg of every tensor is extended toward the bottom-left and threaded onto the JW string; each time it crosses a virtual leg $k$ a swap gate $(-1)^{P_s P_k}$ is inserted, and the $\Z_2$ constraint above guarantees that the amplitude is independent of how the crossings are drawn.
+Once a sample fixes the physical legs, a site tensor becomes a four-leg object of definite charge $(q+s_i)\bmod 2$ and each swap gate reduces to a diagonal gate $(-1)^{P_s P_k}$ acting on the crossed virtual leg.
+For detail, see Ref.~\cite{wudai2026}.
+
+\subsubsection{Environments}
+As for the bosonic PEPS (Section~\ref{sec:net-peps}), \code{SL\_env} contracts the sample-sliced network column by column into boundary MPS \code{LE}/\code{RE} at bond dimension $D'=fD$, now carrying the swap gates through each compression step.
+The right environments additionally track the cumulative JW parity: $\code{RE}[x]$ is built from the running parity $\tilde s_{x,y}=\big(\textstyle\sum_{x'\ge x}s_{x',y}\big)\bmod 2$, so the parity of the fermions to the right of a bond is known when a site is contracted in.
+
+\subsubsection{Logarithmic derivative}
+\code{SL\_o} contracts the network with the site-$i$ tensor removed, exactly as in the bosonic case, and returns the two-dimensional list of flattened holes $o[x][y]$; the hole vanishes unless the physical index equals the sample, $p_i=s_i$.
+Because the swap gates are already folded into the surrounding environments, the hole is the correctly-signed derivative $\partial\langle\bs{s}|\Psi\rangle/\partial A[i]$.
+
+\subsubsection{Local energy}
+Diagonal terms of $H$ contribute their basis value directly, so only the hopping terms need work.
+For $c_i^\dagger c_j$, \code{coupling\_hopping} evaluates the amplitude of the modified configuration $\bs{s}'$ and multiplies by the JW sign,
+%
+\begin{equation}
+  \frac{\langle\bs{s}|c_i^\dagger c_j|\Psi\rangle}{\langle\bs{s}|\Psi\rangle} \;=\; (-1)^{\#_{ij}}\,\frac{\langle\bs{s}'|\Psi\rangle}{\langle\bs{s}|\Psi\rangle},
+  \label{eq:jw}
+\end{equation}
+%
+where $\#_{ij}$---computed by \code{JW\_sgn}---counts the fermions lying between sites $i$ and $j$ along the JW string, and $\langle\bs{s}|\Psi\rangle$ and $\langle\bs{s}'|\Psi\rangle$ share the same \code{LE}/\code{RE}.
+Summed over the links, this returns the per-sample contribution to $H_{\mathrm{loc}}(\bs{s})$ as a length-$N_b$ vector.
+
+\subsubsection{Monte Carlo update}
+\code{MC\_sweep\_twocol} (and its single-column analog \code{MC\_sweep\_onecol}) sweep the lattice sequentially, reusing \code{LE}/\code{RE} as they advance.
+For a neighboring pair carrying exactly one fermion the occupation is swapped to propose $\bs{s}'$, accepted with the Metropolis ratio $|\langle\bs{s}'|\Psi\rangle|^2/|\langle\bs{s}|\Psi\rangle|^2$; the move only relocates a particle, so the sampled sector's particle number is preserved.
+
+\subsubsection{$\Z_2$ arrays on the GPU}
+\label{sec:z2gpu}
+Exploiting the $\Z_2$ symmetry of the fPEPS tensors cuts their memory footprint by a factor of two and reduces the contraction cost by avoiding parity-forbidden products.
+Realizing this efficiently on the GPU is non-trivial for batched tensors with sample-dependent charges $q$.
+The batched $\Z_2$-array algorithm never stores or computes the zero elements.
+The implementation is given in \code{networks/fpeps/sparse.py}.
+
+\subsection{Gauge-invariant PEPS}
+\label{sec:net-gpeps}
+The gauge-invariant PEPS is an $N$-general $\Z_N$ construction that represents lattice gauge theories directly in a gauge-invariant basis; the modulus is set once through \code{sys.N}.
+
+\subsubsection{Data structure}
+Each site $\code{peps}[x][y]$ is stored as a pair $(\code{shp\_ch},T)$ of a charge shape and a data tensor.
+The charge shape $\code{shp\_ch}=[p,n_l,n_r,n_d,n_u]$ records how many $\Z_N$ charge values each of the five legs---the physical leg and the four virtual bonds---may take; each virtual entry $n_l,\dots,n_u$ equals $N$ in the bulk and $1$ for a leg on the lattice boundary.
+The data tensor $T$ has shape $(N_c,D_m,D_l,D_r,D_d,D_u)$: its leading axis enumerates the $N_c=\big(\prod\code{shp\_ch}\big)\mathbin{/\!/}N$ charge sectors that satisfy the local Gauss law (the five leg charges must sum to the background charge modulo $N$), $D_m$ is the matter block dimension ($D_m=1$ in the flavorless mode), and $D_l,\dots,D_u$ are the dense per-charge bond dimension on each virtual leg, equal to $D$ in the bulk and to $1$ for a leg lying on the lattice boundary.
+Storing only the gauge-allowed sectors compresses the tensor to the gauge-invariant subspace, even though the full PEPS bond is $N D$.
+A configuration is the pair $(\code{ps},\code{ns})$ of matter (site) charges and gauge-field (link) charges; slicing a site by a sample uses both to pick one sector along the $N_c$ axis, yielding the batched single-layer tensor $(N_b,l,r,d,u)$ that the routines below contract.
+
+Concretely, for site $(x,y)$ the helper \code{get\_ic} reads the five charges---the matter charge $c_p=\code{ps}[x][y]$ and the four gauge fields $c_l=\code{ns}[x\!-\!1][y][0]$, $c_r=\code{ns}[x][y][0]$, $c_d=\code{ns}[x][y\!-\!1][1]$, $c_u=\code{ns}[x][y][1]$ (a boundary link contributes charge $0$)---and returns the flat sector index
+%
+\begin{equation}
+  i_c \;=\; \big(\,(((c_p\,n_l + c_l)\,n_r + c_r)\,n_d + c_d)\,n_u + c_u\,\big) \mathbin{/\!/} N ,
+  \label{eq:gic}
+\end{equation}
+%
+the mixed-radix (row-major) ravel of the charge vector $(c_p,c_l,c_r,c_d,c_u)$ against the radices in \code{shp\_ch}, integer-divided (\code{//}) by $N$ because the Gauss law fixes the remaining charge.
+The site's amplitude factor is then the dense block $T[i_c]$ (with the matter leg sliced, $D_m=1$ in the flavorless mode), a four-leg tensor of shape $(D_l,D_r,D_d,D_u)$.
+
+\subsubsection{Environments}
+The environments \code{LE} and \code{RE} are built exactly as for the bosonic PEPS (Section~\ref{sec:net-peps}): \code{SL\_env} sweeps across columns, compresses each into a boundary MPS at bond dimension $D'=fD$ with a per-column truncation error, and offers the same four \code{side} values.
+The only difference is that a column is sliced from the gauge PEPS with the sample's link charges as well as its matter charges.
+
+\subsubsection{Logarithmic derivative}
+\code{SL\_o} likewise mirrors the bosonic case: for each column it contracts the neighboring environments against the sample-sliced column with one site removed at a time, returning the two-dimensional list of flattened holes $o[x][y]$ of shape $(N_b,l\,r\,d\,u)$.
+
+\subsubsection{Local energy}
+The lattice gauge Hamiltonian splits into an electric and a magnetic part.
+The electric term \code{coupling\_E} is diagonal in the link charges, so it is a direct function of \code{ns} and needs no environment.
+The magnetic (plaquette) term \code{coupling\_BM}---applies the plaquette operator $B_p+\mathrm{h.c.}$ (plus the gauge-invariant matter hopping when present) and is contracted column-pair-wise against \code{LE}/\code{RE} in the same way as \code{coupling\_hopping}.
+Each kernel returns its per-sample contribution to $H_{\mathrm{loc}}(\bs{s})$ as a length-$N_b$ vector.
+
+\subsubsection{Monte Carlo update}
+\code{MC\_sweep\_twocol} sweeps over adjacent column pairs, updating both the matter charges \code{ps} and the link charges \code{ns} before recompressing the visited column into the boundary MPS.
+Its proposal applies a plaquette operator at each site; for $N>2$ it randomly chooses $B_p$ or $B_p^\dagger$ per sample so that the proposal stays symmetric (detailed balance), while for $N=2$ the two coincide.
+With \code{matter=True} it additionally proposes the gauge-invariant hops on the surrounding links, and it returns the updated configuration $(\code{ps},\code{ns})$ together with the usual \code{env} dictionary.
+Every proposal is built from gauge-invariant operators ($B_p$ and the matter hops), so it preserves the local Gauss law and the sampler never leaves the physical, gauge-constrained subspace.
+
+
+\section{Validated projects and benchmarks}
+\label{sec:benchmarks}
+
+TensorMC contains several paper-reproduction projects cross-checked against independent exact benchmarks.
+The seven projects (Table~\ref{tab:projects}) cover $\Z_N$ lattice gauge theory, fermionic PEPS for free and interacting fermions, time-dependent VMC for quench dynamics, triangular- and square-lattice Hubbard models, a quantum spin glass, and long-range Rydberg dynamics---all under the single VMC/SR/tVMC core described above, and each row links to the arXiv paper it reproduces.
+See the repository documentation~\cite{tensormcwebsite} for details.
+
+\begin{table}[h!]
+\centering
+{\small \setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lll@{\hspace{12pt}}l@{}}
+\toprule
+\textbf{Project} & \textbf{Topic} & \textbf{arXiv} & \textbf{Ansatz}\\
+\midrule
+\code{01\_..\_lgt}        & $\Z_N$ lattice gauge theory & \href{https://arxiv.org/abs/2503.20566v3}{2503.20566v3}~\cite{wu2025accurate} & \code{gpeps}\\
+\code{02\_..\_fpeps}      & fermionic PEPS VMC          & \href{https://arxiv.org/abs/2506.20106v3}{2506.20106v3}~\cite{wudai2026} & \code{fpeps}\\
+\code{03\_..\_tvmc}       & time-dependent VMC          & \href{https://arxiv.org/abs/2512.06768v5}{2512.06768v5}~\cite{pepstvmc} & \code{fpeps}/\code{gpeps}/\code{peps}\\
+\code{04\_..\_trihubbard} & triangular-lattice Hubbard  & \href{https://arxiv.org/abs/2608.02727v1}{2608.02727v1}~\cite{spincharge} & \code{fpeps}\\
+\code{05\_..\_hubbard}    & square-lattice Hubbard      & \href{https://arxiv.org/abs/2507.02644v2}{2507.02644v2}~\cite{gu2026solving} & \code{fpeps}\\
+\code{06\_..\_ds}         & column update               & \href{https://arxiv.org/abs/2601.20608v1}{2601.20608v1}~\cite{rowupdate} & \code{peps}\\
+\code{07\_..\_longrange}  & long-range systems          & \href{https://arxiv.org/abs/2607.05178v1}{2607.05178v1}~\cite{chan2026efficient} & \code{peps}\\
+\bottomrule
+\end{tabular}
+}
+\caption{The paper-reproduction projects shipped with TensorMC. Each folder is
+self-contained (\code{run.py} driver, launcher, and an independent exact benchmark) and is documented in tandem with the arXiv paper it reproduces.}
+\label{tab:projects}
+\end{table}
+
+
+\section{Example via agentic coding}
+\label{sec:examples}
+
+The example below was written with a large-language-model agent: starting from a benchmarked project, the agent adapts the physical model and validates the result against an independent benchmark, without modifying the tensor network core.
+
+\subsection{Spin-1/2 Heisenberg chain}
+\label{sec:example-mps}
+
+As a minimal example we compute the ground state of the spin-$\tfrac12$ antiferromagnetic Heisenberg chain
+%
+\begin{equation}
+  \hat H = J\sum_{i} \vec{S}_i\cdot\vec{S}_{i+1},
+  \label{eq:afh}
+\end{equation}
+%
+with open boundary conditions, $L=20$ sites, in the $M_z=0$ sector.
+The entire example was produced from a single natural-language request, reproduced below:
+%
+\begin{quote}\itshape
+In \code{examples/spinhalf\_chain}, do a ground state calculation of spin-1/2 quantum AFH chain with $H = \sum_{i} \vec S_i\cdot\vec S_{i+1}$ with open boundary condition and L=20.
+You want to get the ground state at the Mz=0 sector.
+You can follow the example in \code{projects/03\_2512.06768v5\_tvmc/\allowbreak fig6\_sf\_drag/gs}.
+Note there are lots of PEPS arguments you do NOT need, such as \code{f}.
+Write the run.py and the sub file with Nb1024, SR3, reg0.01, Q0, D10.
+You should also launch a run with SR=8 (minSR).
+You can run the calculation on the cluster.
+Please keep the tensormc coding style and make the modification minimal.
+When the calculation is running at the cluster, write an exact calculation of the ground state.
+You can consider using Bethe Ansatz for this.
+\end{quote}
+
+The instructive part is what the agent did with that one paragraph.
+The suggested template is a two-dimensional PEPS calculation, but a chain is one-dimensional; rather than forcing a PEPS onto the problem, the agent located the repository's then-unused 1D \code{networks/mps} backend and made this example its first consumer, with only a two-line change to the shared machinery so that \code{SL\_env} returns the tuple the driver expects.
+It launched both the full-SR and minSR runs on the GPU cluster, traced an initial \code{SR 8} failure to a stale source file, and validated the ground-state energy against the exact Bethe-ansatz solution of the open chain, $E_0 = -8.6824733344$, reproducing it within the Monte Carlo error bar.
+The Bethe-ansatz energy was in turn cross-checked against sparse-Lanczos ED of the same open-boundary system, with agreement to all ten printed digits.
+Figure~\ref{fig:spinhalf-chain} shows the resulting energy trajectories for full SR and minSR.
+%
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\textwidth]{spinhalf_chain_energy.png}
+\caption{Imaginary-time VMC energy for the $L=20$ open Heisenberg chain in the $M_z=0$ sector, using $N_b=1024$ samples.
+The curves compare full SR at $D=10$ with minSR at $D=10$ and $D=20$; the dashed line marks the exact open-chain Bethe-ansatz result $E_0=-8.6824733344$.}
+\label{fig:spinhalf-chain}
+\end{figure}
+%
+The recipe this illustrates is the intended one for \emph{agentic coding} with TensorMC: state the physics rather than the plumbing, point at a template and say what to drop, and ask for an independent check.
+
+\section{Conclusion and outlook}
+\label{sec:conclusion}
+
+TensorMC combines tensor network states with variational Monte Carlo sampling in a single, GPU-native, JAX-based library, unifying bosonic, fermionic, and gauge-invariant ansätze under one stochastic-reconfiguration and time-dependent-variational-principle driver.
+For PEPS, amplitudes are evaluated by boundary-MPS contraction; logarithmic derivatives are obtained from analytic environment holes, and the ill-conditioning of the quantum geometric metric is handled by an explicit gauge-redundancy preconditioner that is essential for stable long-time dynamics.
+
+Because the projects are documented alongside the papers they reproduce and validated against independent benchmarks, the library is intended to serve both as a research tool for strongly-correlated lattice models and as a legible, extensible starting point for new simulations built in collaboration with AI agents.
+The research directions this opens are many, and we hope the possibilities for exploration prove as broad, inviting, and inspiring to others as they do to us.
+
+
+\section*{Acknowledgements}
+The author thanks the developers of JAX~\cite{jax}.
+The author thanks AI models Deepseek, Kimi, GLM, Opus, and ChatGPT for assistance with coding, website-making, and paper-writing; the author alone is responsible for the correctness of the content presented.
+The author thanks Sajant Anand, Sheng-Hsuan Lin, Zhehao Dai, Taige Wang, Michael Zaletel, and Frank Pollmann for their collaboration on a code base of isometric tensor network states \cite{zaletel2020isometric,lin2022dynamics,wu2023isometric,dai2025fermionic,wu2025alternating}, whose conventions and practices this code base heavily borrows from.
+
+\paragraph{Funding information}
+Y.W. is supported by a start-up grant from IOP-CAS.
+% ---- Bibliography --------------------------------------------------------
+\bibliography{ref}
+
+\nolinenumbers
+
+\end{document}

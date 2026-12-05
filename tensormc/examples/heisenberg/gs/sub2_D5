@@ -1,0 +1,46 @@
+#!/bin/bash
+set -euo pipefail
+: "${CUDA_VISIBLE_DEVICES:?Set CUDA_VISIBLE_DEVICES externally}"
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate "${CONDA_ENV:-jax0.11.0}"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../.." && pwd)
+cd "$SCRIPT_DIR"
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async  #less mem
+export CUDA_MALLOC_ASYNC_RELEASE_THRESHOLD=0
+export JAX_COMPILATION_CACHE_DIR=jax_cache_col2_D5
+
+L=8
+D=5
+f=3
+J=1
+col=2
+SR=8
+Nb=4096
+dt=0.05
+seed=0
+
+python3 -u run.py \
+  --DTYPE       float \
+  --Lx          $L    \
+  --Ly          $L    \
+  --J           $J    \
+  --M           -1    \
+  --col         $col  \
+  --SR          $SR   \
+  --reg         1e-2  \
+  --Q           0     \
+  --D           $D    \
+  --fL          $f    \
+  --fR          $f    \
+  --Nb          $Nb   \
+  --Ns          1     \
+  --burn        0     \
+  --pburn       40    \
+  --stps        50000 \
+  --dt          $dt   \
+  --seed        $seed \
+  --save        50    \
+  --restart     uniformP &> run.out."$L"x$L.D$D.f$f.J$J.dt$dt.SR$SR.col$col.seed$seed.$Nb &

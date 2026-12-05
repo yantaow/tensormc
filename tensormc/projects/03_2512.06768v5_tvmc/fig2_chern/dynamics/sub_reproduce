@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+: "${CUDA_VISIBLE_DEVICES:?Set CUDA_VISIBLE_DEVICES externally}"
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate "${CONDA_ENV:-jax0.11.0}"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../../.." && pwd)
+cd "$SCRIPT_DIR"
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export JAX_ENABLE_X64=True
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export CUDA_MALLOC_ASYNC_RELEASE_THRESHOLD=0
+export JAX_COMPILATION_CACHE_DIR="$SCRIPT_DIR/jax_cache"
+checkpoint=../wfs/Chern_6x6_M24_D4_pin1_gs.npz
+[[ -f "$checkpoint" ]] || { printf 'Missing checkpoint: %s\n' "$checkpoint" >&2; exit 1; }
+python3 -u ../run.py --model Chern --pin 0 --Lx 6 --Ly 6 --M -1 --col 2 --SR 3 --Q 1 --reg 1e-8 --D 4 --f 3 --biter 6 --Nb 1024 --Ns 11 --burn 1 --pburn 40 --stps 1000 --dt 0.01j --RK 4 --seed 99 --save 1 --restart "$checkpoint" > run.out.6x6.dynamics 2>&1

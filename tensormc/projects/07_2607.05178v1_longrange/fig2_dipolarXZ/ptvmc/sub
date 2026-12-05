@@ -1,0 +1,46 @@
+#!/bin/bash
+set -euo pipefail
+: "${CUDA_VISIBLE_DEVICES:?Set CUDA_VISIBLE_DEVICES before running}"
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate "${CONDA_ENV:-jax0.11.0}"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export JAX_ENABLE_X64=True
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export CUDA_MALLOC_ASYNC_RELEASE_THRESHOLD=0
+export JAX_COMPILATION_CACHE_DIR="$SCRIPT_DIR/jax_cache"
+cd "$SCRIPT_DIR"
+
+log_dir=logrydberg_4x4_D4_f3_dt0.02_lr0.05_SR3_reg0.001_Nb4096_qrchol_seed0_AFM
+checkpoint="$log_dir/states/wf_k999_T19.980_.npz"
+restart=../wfs/rydberg_4x4_D4_T0.02_AFM.npz
+
+python3 -u run.py \
+  --model rydberg \
+  --DTYPE complex \
+  --qr_method chol \
+  --Lx 4 \
+  --Ly 4 \
+  --Nb 4096 \
+  --D 4 \
+  --f 3 \
+  --dt 0.02 \
+  --lr 0.05 \
+  --SR 3 \
+  --stps 1000 \
+  --save 1 \
+  --ad 1 \
+  --reg 1e-3 \
+  --reg_lo 1e-8 \
+  --reg_hi 1e-2 \
+  --seed 0 \
+  --note_ AFM \
+  --restart uniformP \
+  > run.out.ptvmc.4x4.D4.AFM.stps1000 2>&1
+
+test -f "$checkpoint"
+mkdir -p "$(dirname "$restart")"
+cp "$checkpoint" "$restart.tmp"
+mv "$restart.tmp" "$restart"

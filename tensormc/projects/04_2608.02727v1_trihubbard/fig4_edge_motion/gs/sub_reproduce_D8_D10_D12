@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../../.." && pwd)
+cd "$SCRIPT_DIR"
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export JAX_ENABLE_X64=True
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
+export CUDA_MALLOC_ASYNC_RELEASE_THRESHOLD=0
+GPUS=${GPUS:-${CUDA_VISIBLE_DEVICES:?Set GPUS or CUDA_VISIBLE_DEVICES externally}}
+IFS=',' read -r -a GPU_LIST <<< "$GPUS"
+[[ ${#GPU_LIST[@]} -eq 3 ]]
+launch() {
+    local D=$1
+    local GPU=$2
+    local REG=$3
+    [[ -n "$GPU" && "$GPU" != *,* ]]
+    CUDA_VISIBLE_DEVICES="$GPU" JAX_COMPILATION_CACHE_DIR="$SCRIPT_DIR/jax_cache_D$D" python3 -u ../../run.py --model TriChern --Lx 4 --Ly 4 --Mu -1 --Md -1 --x_ 0 --y_ 0 --U 13 --pin_up 4.4 --pin_down 3.6 --mccol 1 --SR 8 --Q 0 --reg "$REG" --D "$D" --fL 3 --fR 3 --biter 6 --Nb 4096 --Ns 1 --burn 0 --pburn 40 --stps 6000 --dt 0.05 --RK 1 --seed 1 --save 10 --restart uniformP > "run.out.D$D" 2>&1 &
+    printf 'launched D=%s on GPU %s pid %s\n' "$D" "$GPU" "$!"
+}
+launch 8 "${GPU_LIST[0]}" 0.01
+launch 10 "${GPU_LIST[1]}" 0.001
+launch 12 "${GPU_LIST[2]}" 0.001

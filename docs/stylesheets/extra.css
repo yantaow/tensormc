@@ -1,0 +1,12 @@
+:root > * {
+  --md-primary-fg-color: #6e280d;
+  --md-primary-fg-color--light: #8a3515;
+  --md-primary-fg-color--dark: #501d09;
+  --md-accent-fg-color: #8a3515;
+}
+
+.md-header__button.md-logo img,
+.md-nav__button.md-logo img {
+  height: 1.55rem;
+  width: 1.55rem;
+}

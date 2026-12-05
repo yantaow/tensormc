@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+: "${CUDA_VISIBLE_DEVICES:?Set CUDA_VISIBLE_DEVICES externally}"
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate "${CONDA_ENV:-jax0.11.0}"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../../.." && pwd)
+cd "$SCRIPT_DIR"
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export JAX_ENABLE_X64=True
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export CUDA_MALLOC_ASYNC_RELEASE_THRESHOLD=0
+export JAX_COMPILATION_CACHE_DIR="$SCRIPT_DIR/jax_cache"
+python3 -u ../run.py --model Chern --pin 1 --Lx 6 --Ly 6 --M -1 --col 2 --SR 8 --reg 1e-2 --D 4 --f 3 --biter 6 --Nb 1024 --Ns 1 --burn 0 --pburn 0 --stps 10000 --dt 0.05 --RK 1 --seed 0 --save 10 --restart uniformP > run.out.6x6.gs 2>&1
+checkpoint=logChern_6x6_M24_D4_pin1.0_f3_iter6_dt0.05_SR8_Q0_reg0.01_Nb1024_Ns1_burn0_col2_exact0_qrchol_seed0_REun_RK1/states/Chern_6x6_M24_D4_pin1.0_k9990_T499.500_f3_iter6_dt0.05_SR8_Q0_reg0.01_Nb1024_Ns1_burn0_col2_exact0_qrchol_seed0_REun_RK1.npz
+[[ -f "$checkpoint" ]]
+mkdir -p ../wfs
+cp "$checkpoint" ../wfs/Chern_6x6_M24_D4_pin1_gs.npz
