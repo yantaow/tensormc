@@ -57,7 +57,33 @@ python -m unittest discover -s tests
 
 ## Citation
 
-If you use TensorMC, please cite the accompanying paper, *TensorMC: a Python library for tensor network calculations with Monte Carlo methods* (`paper/tensormc.pdf`), and the paper reproduced by any project you use, listed in `docs/projects/`.
+If you use TensorMC, please cite the accompanying paper, [arXiv:2612.08627](https://arxiv.org/abs/2612.08627), and the paper reproduced by any project you use, listed in `docs/projects/`:
+
+```bibtex
+@article{wu2026tensormc,
+  title         = {TensorMC: a Python library for tensor network calculations with Monte Carlo methods},
+  author        = {Wu, Yantao},
+  year          = {2026},
+  eprint        = {2612.08627},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2612.08627}
+}
+```
+
+The manuscript source and PDF are in `paper/`.
+
+## Contributing
+
+Contributions are welcome, including bug reports, documentation fixes, new models, and new paper-reproduction projects.
+
+- Report bugs and request features through [GitHub Issues](https://github.com/yantaow/tensormc/issues). Include the command, the full error output, and your JAX, CUDA, and GPU versions.
+- For code changes, fork the repository, create a branch, and open a pull request against `main` describing the change and how it was tested.
+- Run `python -m compileall -q tensormc` and `python -m unittest discover -s tests` before submitting. For documentation changes, check that `mkdocs build --strict` passes.
+- Match the style of the surrounding code; see `docs/developer/` for the code structure and conventions.
+- A new project should be self-contained, with its own `run.py`, launcher, and an independent exact benchmark, and a documentation page under `docs/projects/`.
+- For larger changes, please open an issue first to discuss the design.
+
+By contributing, you agree that your contributions are licensed under the GNU General Public License v3.0.
 
 ## License
 

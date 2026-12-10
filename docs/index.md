@@ -47,6 +47,23 @@ tensormc/
 └── projects/       paper reproductions, each with run.py + launcher + exact benchmark
 ```
 
+## Citation
+
+If you use TensorMC, please cite the accompanying paper,
+[arXiv:2612.08627](https://arxiv.org/abs/2612.08627), and the paper reproduced by any
+project you use (see [Projects](projects/index.md)):
+
+```bibtex
+@article{wu2026tensormc,
+  title         = {TensorMC: a Python library for tensor network calculations with Monte Carlo methods},
+  author        = {Wu, Yantao},
+  year          = {2026},
+  eprint        = {2612.08627},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2612.08627}
+}
+```
+
 ## License
 
 TensorMC is released under the
