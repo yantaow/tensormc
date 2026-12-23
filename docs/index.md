@@ -50,8 +50,9 @@ tensormc/
 ## Citation
 
 If you use TensorMC, please cite the accompanying paper,
-[arXiv:2612.08627](https://arxiv.org/abs/2612.08627), and the paper reproduced by any
-project you use (see [Projects](projects/index.md)):
+[arXiv:2612.08627](https://arxiv.org/abs/2612.08627), the performance paper
+[arXiv:2612.36677](https://arxiv.org/abs/2612.36677) for the GPU performance techniques and
+benchmarks, and the paper reproduced by any project you use (see [Projects](projects/index.md)):
 
 ```bibtex
 @article{wu2026tensormc,
@@ -61,6 +62,15 @@ project you use (see [Projects](projects/index.md)):
   eprint        = {2612.08627},
   archivePrefix = {arXiv},
   url           = {https://arxiv.org/abs/2612.08627}
+}
+
+@article{chen2026gpu,
+  title         = {GPU Infrastructure for Variational Monte Carlo of Tensor Network States},
+  author        = {Chen, Jia-Lin and Hu, Jiahang and Yu, Jiajun and Xiang, Tao and Wu, Yantao},
+  year          = {2026},
+  eprint        = {2612.36677},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2612.36677}
 }
 ```
 

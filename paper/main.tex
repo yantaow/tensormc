@@ -118,7 +118,6 @@ The library ships with a suite of paper-reproduction projects, each cross-checke
 }}
 }
 
-\linenumbers
 
 % ---- Table of contents --------------------------------------------------
 \vspace{10pt}
@@ -208,9 +207,9 @@ A local move acts on a nearest-neighbor bond: from the current $\bs{s}$ it propo
 %
 One Monte Carlo sweep applies such a move to every vertical and horizontal nearest-neighbor bond in turn, visiting the bonds \emph{sequentially}---starting at site $(0,0)$, moving up the first column to $(0,L_y-1)$, then to the next column at $(1,0)$, and so on to the top-right corner.
 This ordering lets the boundary-MPS environments be cached and reused as the sweep proceeds (Section~\ref{sec:cache}), giving a sweep cost of $O(L_x L_y D'^2 D^4)$.
-Sequential sampling of tensor networks was first proposed in Ref. \cite{liu2021seq}.
+Sequential sampling of tensor networks was first proposed in Ref.~\cite{liu2021seq}.
 
-It is not obvious that sequential sampling satisfies detailed balance, and in fact, is left unproved in Ref. \cite{liu2021seq}. 
+It is not obvious that sequential sampling satisfies detailed balance, and in fact it was left unproved in Ref.~\cite{liu2021seq}.
 We proved its detailed balance in Ref.~\cite{wudai2026}.
 
 \subsubsection{Column update}
@@ -411,13 +410,16 @@ For column $x$ it takes the neighboring environments $\code{LE}[x-1]$ and $\code
 The result is a two-dimensional list whose entry $o[x][y]$ is the flattened hole of shape $(N_b,l\,r\,d\,u)$; the full log-derivative $O_\alpha$ follows by reinserting the physical leg and zero-padding (Section~\ref{sec:cache}).
 
 \subsubsection{Local energy}
-For the off-diagonal (hopping) term, \code{coupling\_hopping} loops over neighboring column pairs: it brackets the two sample-sliced columns $x$ and $x+1$ between $\code{LE}[x-1]$ and $\code{RE}[x+2]$ and builds the bottom and top single-layer environments $\code{BE}$/$\code{TE}$ of the pair, so that every vertical position is updated by a local contraction rather than a full recontraction.
+For the off-diagonal (hopping) term, two kernels split the bonds by geometry.
+The vertical bonds are handled by \code{coupling\_hopping\_v}, which brackets one sample-sliced column $x$ between $\code{LE}[x-1]$ and $\code{RE}[x+1]$ and builds the bottom and top single-layer environments $\code{BE}$/$\code{TE}$ of that column, so that every vertical position is updated by a local contraction rather than a full recontraction.
+The horizontal bonds come from the same kernel applied to the lattice rotated by a quarter turn.
+\code{coupling\_hopping\_hd} brackets two adjacent columns $x$ and $x+1$ between $\code{LE}[x-1]$ and $\code{RE}[x+2]$ and evaluates the horizontal and diagonal links selected by its \code{links} argument, a subset of \code{'H'}, \code{'D+'}, and \code{'D-'}.
 For each requested link it evaluates the hopped-configuration amplitude, divides by the local amplitude, and scales by the coupling.
-It returns the per-sample sum over all links as a length-$N_b$ vector---the hopping contribution to $H_{\mathrm{loc}}(\bs{s})$.
+Each returns the per-sample sum over all links as a length-$N_b$ vector---the hopping contribution to $H_{\mathrm{loc}}(\bs{s})$.
 
 \subsubsection{Monte Carlo update}
 Samples are drawn by a left-to-right sweep across columns: each visited column is updated and then recompressed into a fresh boundary MPS at bond dimension $D'=fD$, consuming the precomputed \code{RE} and growing \code{LE}.
-\code{MC\_sweep\_onecol} proposes particle-number-conserving hops within a single column, while \code{MC\_sweep\_twocol} brackets two adjacent columns so that inter-column (e.g.\ horizontal) hops across the requested \code{links} can also be proposed.
+\code{MC\_sweep\_onecol} proposes particle-number-conserving hops within a single column, while \code{MC\_sweep\_twocol} brackets two adjacent columns so that horizontal hops between the two columns can also be proposed.
 For models without a conserved magnetization, the analogous single-site-flip sampler---which proposes $s\to(s+1)\bmod 2$ and does not conserve $M_z$---is implemented in \code{MC\_sweep\_onecol} in \code{batch\_ising.py}.
 Each sampler returns the new samples and an \code{env} dictionary holding \code{LE}, the per-column truncation errors, and the acceptance ratio.
 
@@ -448,7 +450,7 @@ Because the swap gates are already folded into the surrounding environments, the
 
 \subsubsection{Local energy}
 Diagonal terms of $H$ contribute their basis value directly, so only the hopping terms need work.
-For $c_i^\dagger c_j$, \code{coupling\_hopping} evaluates the amplitude of the modified configuration $\bs{s}'$ and multiplies by the JW sign,
+For $c_i^\dagger c_j$, the kernels \code{coupling\_hopping\_v} and \code{coupling\_hopping\_hd}, which share the bosonic structure, evaluate the amplitude of the modified configuration $\bs{s}'$ and multiply by the JW sign,
 %
 \begin{equation}
   \frac{\langle\bs{s}|c_i^\dagger c_j|\Psi\rangle}{\langle\bs{s}|\Psi\rangle} \;=\; (-1)^{\#_{ij}}\,\frac{\langle\bs{s}'|\Psi\rangle}{\langle\bs{s}|\Psi\rangle},
@@ -500,7 +502,7 @@ The only difference is that a column is sliced from the gauge PEPS with the samp
 \subsubsection{Local energy}
 The lattice gauge Hamiltonian splits into an electric and a magnetic part.
 The electric term \code{coupling\_E} is diagonal in the link charges, so it is a direct function of \code{ns} and needs no environment.
-The magnetic (plaquette) term \code{coupling\_BM}---applies the plaquette operator $B_p+\mathrm{h.c.}$ (plus the gauge-invariant matter hopping when present) and is contracted column-pair-wise against \code{LE}/\code{RE} in the same way as \code{coupling\_hopping}.
+The magnetic (plaquette) term \code{coupling\_BM} applies the plaquette operator $B_p+\mathrm{h.c.}$ (plus the gauge-invariant matter hopping when present) and is contracted column-pair-wise against \code{LE}/\code{RE} in the same way as \code{coupling\_hopping\_hd}.
 Each kernel returns its per-sample contribution to $H_{\mathrm{loc}}(\bs{s})$ as a length-$N_b$ vector.
 
 \subsubsection{Monte Carlo update}
