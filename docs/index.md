@@ -76,6 +76,5 @@ benchmarks, and the paper reproduced by any project you use (see [Projects](proj
 
 ## License
 
-TensorMC is released under the
-[GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html)
-(GPLv3). See `LICENSE` in the repository root for the full text.
+TensorMC is released under the [MIT License](https://opensource.org/license/mit).
+See `LICENSE` in the repository root for the full text.

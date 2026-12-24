@@ -92,8 +92,8 @@ Contributions are welcome, including bug reports, documentation fixes, new model
 - A new project should be self-contained, with its own `run.py`, launcher, and an independent exact benchmark, and a documentation page under `docs/projects/`.
 - For larger changes, please open an issue first to discuss the design.
 
-By contributing, you agree that your contributions are licensed under the GNU General Public License v3.0.
+By contributing, you agree that your contributions are licensed under the MIT License.
 
 ## License
 
-TensorMC is released under the GNU General Public License v3.0; see `LICENSE`.
+TensorMC is released under the MIT License; see `LICENSE`.
